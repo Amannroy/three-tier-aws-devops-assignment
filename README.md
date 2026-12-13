@@ -13,7 +13,7 @@ The infrastructure (network, database, containers, load balancer, security group
 > - **No AWS infrastructure for this application is currently running.** A previous deployment attempt failed and CloudFormation rolled it back. The causes were found and fixed in code (see [Troubleshooting](#11-troubleshooting)), but the stack has **not** been redeployed.
 > - The [AWS deployment section](#7-aws-infrastructure-and-deployment) contains **instructions for a future deployment**. They are not proof of a successful deployment.
 > - The application **has been tested locally** with Docker Compose (see [Local validation results](#local-validation-results)).
-> - The GitHub Actions workflow has been **validated locally only** (YAML parsing and `actionlint`). It has **not yet run on GitHub**.
+> - The GitHub Actions workflow **has run successfully on GitHub**. It authenticated to AWS with GitHub OIDC (no stored access keys), ran the CDK tests and `cdk synth`, and pushed the backend image to ECR tagged with the commit SHA and `latest`.
 
 ---
 
@@ -159,7 +159,7 @@ aws-project/
 ├── infra/                      # AWS CDK app (TypeScript)
 │   ├── bin/infra.ts            # entry point: creates ThreeTierStack in ap-south-1
 │   ├── lib/infra-stack.ts      # all AWS resources are defined here
-│   ├── test/infra.test.ts      # 25 passing CDK infrastructure tests (Jest), see section 12
+│   ├── test/infra.test.ts      # 27 passing CDK infrastructure tests (Jest), see section 12
 │   ├── cdk.json                # tells the CDK CLI how to run the app
 │   ├── cdk.context.json        # cached AWS lookups (availability zones)
 │   ├── package.json / package-lock.json
@@ -339,7 +339,7 @@ File: `.github/workflows/deploy.yml`. Name: **"CDK Synth and Backend Image"**. T
 | Configure AWS credentials (GitHub OIDC) | Exchanges a short-lived GitHub OIDC token for temporary AWS credentials by assuming the role in the `AWS_ROLE_ARN` secret (region `ap-south-1`). This needs `permissions: id-token: write`. No access keys are stored in GitHub, and the role only works for this repository's `main` branch. |
 | Setup Node.js | Installs Node.js 22 |
 | Install CDK dependencies | `npm ci` in `infra/` (exact versions from `package-lock.json`) |
-| Run CDK infrastructure tests | `npm test` in `infra/`: runs the 25 Jest tests against the synthesized template. If any test fails, the workflow stops here, so no template is synthesized and no image is pushed. |
+| Run CDK infrastructure tests | `npm test` in `infra/`: runs the 27 Jest tests against the synthesized template. If any test fails, the workflow stops here, so no template is synthesized and no image is pushed. |
 | Synthesize CDK | `npx cdk synth`: turns the TypeScript stack into a CloudFormation template. This validates the infrastructure code; it **does not deploy**. |
 | Log in to Amazon ECR | `aws-actions/amazon-ecr-login@v2` (`id: login-ecr`) logs Docker in and outputs the registry address |
 | Build and push backend image | Builds `./backend`, tags it `three-tier-backend:<commit SHA>`, pushes it, then also tags and pushes `:latest` |
@@ -430,11 +430,11 @@ The CA bundle is a public file from `https://truststore.pki.rds.amazonaws.com/gl
 
 Choices made to keep this assignment simple, and what a production setup would change:
 
-- **No deployment circuit breaker** on the ECS services: a failing deployment can take hours to roll back. Add `circuitBreaker: { rollback: true }`.
+- **Deployment circuit breakers are enabled** on both ECS services (`circuitBreaker: { enable: true, rollback: true }`), so a deployment whose tasks keep failing is stopped and rolled back by ECS instead of hanging for hours. This is checked by the CDK tests but has not yet been exercised in a real deployment.
 - **Images are deployed with the `latest` tag**, so a deployment is not pinned to a specific build. Pass the commit SHA tag into the CDK stack instead.
 - **HTTP only (port 80).** Add an HTTPS listener with an ACM certificate.
 - **Single-AZ RDS and one NAT Gateway** to reduce cost. Use Multi-AZ RDS and one NAT Gateway per AZ for high availability.
 - **The backend health check depends on the database**, so a short database outage causes ECS to replace backend tasks. Separate "is the app alive" checks from "is the database reachable" checks.
 - **The CI role and OIDC provider were created with the AWS CLI, not in CDK.** CI authenticates with GitHub OIDC, so no long-lived AWS access keys are stored, and `GitHubActionsECRPushRole` is limited to this repository's `main` branch and to pushing images to the two ECR repositories. Defining the provider and role as code would make this setup repeatable.
 - **CI builds only the backend image** and does not deploy.
-- **`infra/test/infra.test.ts` contains 25 passing CDK infrastructure tests** (Jest with `aws-cdk-lib/assertions`, run with `npm test` in `infra/`). They verify the VPC, NAT Gateway, RDS settings, Secrets Manager, Fargate services, ALB routing and security groups. They check the synthesized CloudFormation template, not a live deployment. The CI workflow is configured to run them on every push to `main`, before `cdk synth`.
+- **`infra/test/infra.test.ts` contains 27 passing CDK infrastructure tests** (Jest with `aws-cdk-lib/assertions`, run with `npm test` in `infra/`). They verify the VPC, NAT Gateway, RDS settings, Secrets Manager, Fargate services, ALB routing, security groups and the ECS deployment circuit breakers. They check the synthesized CloudFormation template, not a live deployment. The CI workflow runs them on every push to `main`, before `cdk synth`.

@@ -133,6 +133,8 @@ export class ThreeTierStack extends cdk.Stack {
       vpcSubnets: {
         subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS,
       },
+      // Fail a deployment that never becomes healthy and roll back automatically
+      circuitBreaker: { enable: true, rollback: true },
     });
 
     // 8. Frontend task
@@ -161,6 +163,8 @@ export class ThreeTierStack extends cdk.Stack {
       vpcSubnets: {
         subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS,
       },
+      // Fail a deployment that never becomes healthy and roll back automatically
+      circuitBreaker: { enable: true, rollback: true },
     });
 
     // 9. Only backend can access PostgreSQL

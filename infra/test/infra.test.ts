@@ -267,6 +267,14 @@ describe('5. ECS Fargate services', () => {
       expect(network.Subnets.map(refId).sort()).toEqual(subnetsOfType('Private').sort());
     },
   );
+
+  test.each(['BackendContainer', 'FrontendContainer'])(
+    'the %s service has a deployment circuit breaker with automatic rollback',
+    (containerName) => {
+      const deployment = serviceFor(containerName).Properties.DeploymentConfiguration;
+      expect(deployment.DeploymentCircuitBreaker).toEqual({ Enable: true, Rollback: true });
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

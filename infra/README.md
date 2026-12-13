@@ -6,7 +6,7 @@ This folder contains the infrastructure code for the CloudFormation stack **`Thr
 |---|---|
 | `bin/infra.ts` | Entry point: creates `ThreeTierStack` |
 | `lib/infra-stack.ts` | Defines all AWS resources: VPC, NAT Gateway, RDS PostgreSQL, Secrets Manager, ECS Fargate services, Application Load Balancer, security groups |
-| `test/infra.test.ts` | 25 CDK infrastructure tests (Jest) |
+| `test/infra.test.ts` | 27 CDK infrastructure tests (Jest) |
 
 ## Useful commands
 
