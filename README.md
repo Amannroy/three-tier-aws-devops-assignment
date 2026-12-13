@@ -188,7 +188,9 @@ aws-project/
 
 **For CI (GitHub Actions):**
 
-- Repository secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for an IAM user that may run `cdk synth` and push to the `three-tier-backend` ECR repository
+- An IAM role that GitHub Actions assumes through **GitHub OIDC** (in this project: `GitHubActionsECRPushRole`), with the GitHub OIDC identity provider configured in the AWS account
+- A repository Actions secret named **`AWS_ROLE_ARN`** containing that role's ARN (Settings → Secrets and variables → Actions)
+- **No AWS access keys are stored in GitHub.** The role's trust policy accepts only workflows from this repository's `main` branch, and its permissions allow only ECR login and pushing images to `three-tier-backend` and `three-tier-frontend`.
 
 ---
 
@@ -334,7 +336,7 @@ File: `.github/workflows/deploy.yml`. Name: **"CDK Synth and Backend Image"**. T
 | Step | What it does |
 |---|---|
 | Checkout code | Copies the repository onto a fresh GitHub-hosted Ubuntu runner |
-| Configure AWS credentials | Uses the `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` repository secrets for region `ap-south-1` |
+| Configure AWS credentials (GitHub OIDC) | Exchanges a short-lived GitHub OIDC token for temporary AWS credentials by assuming the role in the `AWS_ROLE_ARN` secret (region `ap-south-1`). This needs `permissions: id-token: write`. No access keys are stored in GitHub, and the role only works for this repository's `main` branch. |
 | Setup Node.js | Installs Node.js 22 |
 | Install CDK dependencies | `npm ci` in `infra/` (exact versions from `package-lock.json`) |
 | Run CDK infrastructure tests | `npm test` in `infra/`: runs the 25 Jest tests against the synthesized template. If any test fails, the workflow stops here, so no template is synthesized and no image is pushed. |
@@ -433,6 +435,6 @@ Choices made to keep this assignment simple, and what a production setup would c
 - **HTTP only (port 80).** Add an HTTPS listener with an ACM certificate.
 - **Single-AZ RDS and one NAT Gateway** to reduce cost. Use Multi-AZ RDS and one NAT Gateway per AZ for high availability.
 - **The backend health check depends on the database**, so a short database outage causes ECS to replace backend tasks. Separate "is the app alive" checks from "is the database reachable" checks.
-- **CI uses long-lived AWS access keys.** GitHub OIDC with an IAM role avoids storing keys.
+- **The CI role and OIDC provider were created with the AWS CLI, not in CDK.** CI authenticates with GitHub OIDC, so no long-lived AWS access keys are stored, and `GitHubActionsECRPushRole` is limited to this repository's `main` branch and to pushing images to the two ECR repositories. Defining the provider and role as code would make this setup repeatable.
 - **CI builds only the backend image** and does not deploy.
 - **`infra/test/infra.test.ts` contains 25 passing CDK infrastructure tests** (Jest with `aws-cdk-lib/assertions`, run with `npm test` in `infra/`). They verify the VPC, NAT Gateway, RDS settings, Secrets Manager, Fargate services, ALB routing and security groups. They check the synthesized CloudFormation template, not a live deployment. The CI workflow is configured to run them on every push to `main`, before `cdk synth`.
