@@ -1,0 +1,25 @@
+# Dependencies (recreated by npm install / npm ci)
+node_modules/
+
+# AWS CDK generated output (recreated by cdk synth)
+cdk.out/
+.cdk.staging/
+# Note: infra/cdk.context.json is intentionally NOT ignored - CDK recommends
+# committing it so synth results are repeatable.
+
+# Environment files (may contain secrets)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test coverage and TypeScript build info
+coverage/
+*.tsbuildinfo
+
+# Operating system files
+.DS_Store
+Thumbs.db
